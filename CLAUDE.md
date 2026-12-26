@@ -1,0 +1,44 @@
+# mockingbull
+
+A paper-trading app for learning agentic-first design. No real money, ever.
+See README.md for the architecture and layout.
+
+## Commands
+
+- Set up: `uv sync`
+- Demo: `uv run mockingbull demo`
+- Tests: `uv run pytest`
+
+## Approach
+
+- MVP first, then layer complexity. Don't build for needs we don't have.
+- Starting it stays trivial: one setup command, one run command, and a demo that
+  works offline with no API key.
+
+## Design rules
+
+- Hard risk limits live in plain code (`risk.py`). No agent can change or bypass them.
+- `Ledger.submit` is the only way to record a trade, and it always runs the risk check.
+- Every agent follows one shared contract: inputs, read-only tools, structured output,
+  explicit failure. Adding one means adding one file or folder and registering it,
+  without editing the others.
+- Code validates agent output before anything acts on it.
+- Prices come from data, never from an agent.
+- Tests run offline with a fake model.
+
+## This repo is public
+
+- Never commit secrets or personal details. They go in `.env` (gitignored), with
+  placeholders in `.env.example`.
+- Don't commit licensed market data. Demo prices are made up and labelled as such.
+- Check the full diff before every commit.
+
+## Git workflow
+
+- `main` always runs. Never commit to it directly.
+- Pull the latest `main`, then use one branch per logical piece of work: `feat/`,
+  `fix/` or `docs/`.
+- Update README.md and this file in the same PR as any change that affects them.
+- When the work is done and tests pass, push and open a PR with: what changed, why,
+  how to try it, and what's untested.
+- Then stop. The owner reviews and merges. Claude never merges.
