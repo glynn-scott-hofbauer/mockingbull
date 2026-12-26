@@ -1,0 +1,27 @@
+# Secrets: never commit these. .env.example holds placeholders only.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local paper ledgers and downloaded data
+*.db
+*.db-*
+*.sqlite*
+/data/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+/build/
+/dist/
+
+# Editors and operating systems
+.DS_Store
+.idea/
+.vscode/
+.claude/settings.local.json
