@@ -10,6 +10,7 @@ from mockingbull.data import Fact
 from mockingbull.fake_model import FakeModel, Script
 from mockingbull.ledger import Ledger
 from mockingbull.models import Quote
+from mockingbull.report import print_portfolio, print_result
 
 
 class DemoData:
@@ -112,34 +113,7 @@ def run_demo() -> None:
 
     for number, (title, scripts) in enumerate(SCENARIOS, start=1):
         print(f"\n{number}. {title}")
-        _print_result(pipeline.run(ANALYSTS, EXECUTIVE, data, FakeModel(scripts), ledger, today))
+        print_result(pipeline.run(ANALYSTS, EXECUTIVE, data, FakeModel(scripts), ledger, today))
 
-    portfolio = ledger.portfolio()
+    print_portfolio(ledger.portfolio(), data)
     ledger.close()
-    print("\nPaper portfolio")
-    print(f"  Cash  ${portfolio.cash:,.2f}")
-    for ticker, shares in portfolio.positions.items():
-        print(f"  {ticker}  {shares} shares, ${shares * data.closes(ticker)[-1].price:,.2f}")
-
-
-def _print_result(result: pipeline.RunResult) -> None:
-    for filed in result.reports:
-        report = filed.report
-        print(f"   {filed.agent}: {report.stance}, {report.confidence} confidence")
-        for claim in report.claims:
-            print(f"     - {claim.statement} [{', '.join(claim.sources)}]")
-
-    if result.failure:
-        print(f"   {result.failure.agent}: FAILED, {result.failure.reason}")
-        print("   No trade")
-        return
-
-    print(f"   executive: {result.decision.reasoning}")
-    if result.outcome is None:
-        print("   No trade proposed")
-        return
-    proposal = result.decision.proposal
-    print(f"     proposes: {proposal.side} {proposal.quantity} {proposal.ticker}")
-    print(f"   risk check: {'APPROVED, recorded' if result.outcome.approved else 'REJECTED'}")
-    for reason in result.outcome.reasons:
-        print(f"     - {reason}")

@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
+from mockingbull import risk
 from mockingbull.contract import (
     Agent,
     AgentFailure,
@@ -59,6 +60,7 @@ def run(
             quotes=quotes,
             cash=portfolio.cash,
             positions=dict(portfolio.positions),
+            risk_limits=risk.describe(),
         ),
         data,
         model,

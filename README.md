@@ -9,9 +9,9 @@ Nothing here is investment advice.
 
 ## Status
 
-Milestone 2 of 4: the whole pipeline runs, from an Apple expert agent to the paper
-ledger. **The agents follow a script for now**: no real AI model is connected, and
-the company data is made up. See the [roadmap](#roadmap).
+Milestone 3 of 5: the whole pipeline runs, from an Apple expert agent to the paper
+ledger, either with scripted agents or with a real Claude model. **The company data
+is still made up.** See the [roadmap](#roadmap).
 
 ## Quick start
 
@@ -37,7 +37,28 @@ pipeline three times:
 2. The executive asks for too much, and the risk check rejects it.
 3. The Apple expert cites a source that doesn't exist, so the run stops.
 
-Run the tests, which also work offline:
+### Run it with a real model
+
+This needs a [Claude API key](https://platform.claude.com/keys/api-keys) and
+**costs real money**, though the trades are still pretend. Copy the example settings
+file, then put your key in `.env`, which git ignores:
+
+```bash
+cp .env.example .env
+```
+
+```bash
+uv run mockingbull run
+```
+
+It makes one pass through the pipeline on the made-up data and saves nothing.
+[Spending caps](#spending-caps) limit what a run can use. The default model requires
+Anthropic to keep your requests for 30 days. To use another Claude model, set
+`MOCKINGBULL_MODEL` in `.env`.
+
+### Run the tests
+
+These also work offline:
 
 ```bash
 uv run pytest
@@ -89,12 +110,15 @@ src/mockingbull/
   runner.py       Runs any agent and validates its reply
   tools.py        The read-only tools agents can be given
   data.py         What a data source looks like
+  claude_model.py Runs an agent on a real Claude model, with spending caps
   pipeline.py     Analysts, then executive, then ledger
   models.py       Trade proposals and quotes, with their validation
   risk.py         The hard risk limits and the check
   ledger.py       The paper ledger (SQLite)
   fake_model.py   A scripted stand-in for a real model
   demo.py         The demo's made-up data and scripts
+  live.py         A run with the real model
+  report.py       Prints results
   cli.py          The command line
 tests/            Offline tests; network access is blocked
 ```
@@ -114,11 +138,30 @@ cash.
 | Age of any price used | At most 4 days | The traded ticker and everything held |
 | Shorting and borrowing | Never | Everything |
 
+The executive is told these limits so that it can propose trades that might pass. It
+gets them as text, so it can't change them.
+
 Two consequences to know about:
 
 - If one holding has no recent price, all trading stops, because the portfolio
   can't be valued.
 - Closing a full 10% position takes at least two trades.
+
+## Spending caps
+
+These apply to live runs and live in
+[`claude_model.py`](src/mockingbull/claude_model.py). Reaching one ends the run
+without a trade.
+
+| Cap | Value |
+|---|---|
+| Tokens per run, input and output, across all agents | 40,000 |
+| Tokens per reply | 10,000 |
+| Requests per agent | 8 |
+
+At the default model's price in December 2026, 40,000 tokens cost at most $0.80. A run
+can go slightly over, because a request's input is only counted once it returns. For a
+firm limit on your account, also set a spend limit in the Claude Console.
 
 ## How to add an agent
 
@@ -149,9 +192,9 @@ report automatically.
    ANALYSTS = (apple_sme.AGENT, microsoft_sme.AGENT)
    ```
 
-3. Until a real model is connected, also add a script for it to each scenario in
-   `demo.py`, and made-up data for its company to `DemoData`. Without them the new
-   agent fails, and the run ends without a trade.
+3. For the demo, also add a script for it to each scenario in `demo.py`. While the data
+   is made up, add some for its company to `DemoData` too. Without them the new agent
+   fails, and the run ends without a trade.
 
 If it needs something new to read, add a tool to `tools.py`. Tools receive market data
 and nothing else, so they can't change anything.
@@ -161,7 +204,7 @@ and nothing else, so they can't change anything.
 1. **Risk check and paper ledger** (done)
 2. **Agent pipeline** (done): the shared contract, an Apple SME, the executive agent
    and a fake model, so the whole demo runs offline
-3. **Live model:** real Claude calls on the demo data, with a cap on steps and tokens
+3. **Live model** (done): real Claude calls on the demo data, capped steps and tokens
 4. **Live data:** SEC EDGAR filings and end-of-day prices, which completes the MVP
 
 Later: a market analyst, a flow watcher, more companies, scheduled runs and
