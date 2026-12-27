@@ -111,7 +111,8 @@ SME means subject-matter expert: an agent that studies one company.
   any failure ends the run without a trade.
 - **Claims need evidence.** Every claim in a report must cite facts the agent
   actually read. This catches invented sources, but not a wrong conclusion drawn from
-  a real one.
+  a real one. `eval_growth.py` scores the two separately for one made-up case. It isn't
+  part of a run.
 - **One way in.** `Ledger.submit` is the only method that records a trade. It
   validates the proposal, runs the risk check and writes the trade in one step.
 - **Trades are the source of truth.** Cash and positions are worked out from the
@@ -171,6 +172,7 @@ src/mockingbull/
   fake_model.py   A scripted stand-in for a real model
   demo.py         The demo's made-up data and scripts
   live.py         A run with the real model and real data
+  eval_growth.py  Scores a growth answer: its sources, and its sum
   events.py       What the pipeline announces as it goes
   recorder.py     Turns those events into a record of the run
   records.py      What a record holds
