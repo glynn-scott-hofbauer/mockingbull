@@ -169,6 +169,7 @@ src/mockingbull/
   risk.py         The hard risk limits and the check
   ledger.py       The paper ledger (SQLite)
   fake_model.py   A scripted stand-in for a real model
+  review_experiment.py  Offline: what an independent reviewer is shown
   demo.py         The demo's made-up data and scripts
   live.py         A run with the real model and real data
   events.py       What the pipeline announces as it goes

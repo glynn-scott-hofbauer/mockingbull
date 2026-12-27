@@ -36,6 +36,8 @@ See README.md for the architecture and layout.
 - Spending caps for live runs live in plain code (`claude_model.py`).
 - The web app only observes: the pipeline emits events (`events.py`), `recorder.py` records
   them. The API can start a run and reset the demo. It can't place a trade or change a limit.
+- Offline experiments (`review_experiment.py`) stay off the trading path: they do not import
+  the registry, ledger, risk limits, scoring, API or UI.
 - All trading, risk and portfolio maths stays in Python. The frontend only formats.
 - Demo and live never mix, and nothing falls back from live to demo data. Label made-up data.
 - The app shows recorded evidence, never invented reasoning, and only agents in the registry.
