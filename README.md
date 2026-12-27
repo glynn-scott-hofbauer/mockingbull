@@ -142,6 +142,16 @@ flowchart LR
 - **The sums are done in Python.** The browser gets finished figures and formats them.
   Limits shown on screen come from `risk.py`, so there is no second copy.
 - **It shows what agents wrote,** not a guess at how they thought.
+- **Run detail records what each invoked agent received.** In `GET /api/{mode}/runs/{id}`,
+  each entry in `agents` includes `instructions`, `model` and `input_json`. The input
+  is the exact JSON string passed to the model adapter, including the reports and
+  pre-trade portfolio for the executive. The instructions are the agent's assignment.
+  Provider-added reply rules, message wrappers, tool schemas, headers, credentials,
+  environment settings and hidden reasoning are outside this snapshot. The model ID
+  is the configured ID and is `null` when unavailable, including in the demo. Agents
+  that haven't started and older records have `null` for all three fields. An agent
+  that fails after invocation keeps its snapshot. These fields appear in the run
+  detail and its live stream.
 - **Demo and live never mix.** Each has its own file, and its name is in every address.
   If live prices can't be updated, the app says so and shows the last saved ones. It
   never falls back to demo data.

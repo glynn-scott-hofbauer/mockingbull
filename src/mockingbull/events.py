@@ -17,6 +17,8 @@ from mockingbull.models import Quote
 @dataclass(frozen=True)
 class AgentStarted:
     agent: str
+    instructions: str
+    input_json: str
 
 
 @dataclass(frozen=True)
