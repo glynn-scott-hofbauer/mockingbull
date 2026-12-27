@@ -40,6 +40,8 @@ See README.md for the architecture and layout.
 - Capture agent assignments and the exact application input string at `Model.run`.
   Keep provider messages, headers, credentials, environment settings and hidden reasoning
   outside the snapshot. Use the existing configured model ID and keep run summaries small.
+- Offline experiments (`review_experiment.py`) stay off the trading path: they do not import
+  the registry, ledger, risk limits, scoring, API or UI.
 - All trading, risk and portfolio maths stays in Python. The frontend only formats.
 - Demo and live never mix, and nothing falls back from live to demo data. Label made-up data.
 - The app shows recorded evidence, never invented reasoning, and only agents in the registry.
