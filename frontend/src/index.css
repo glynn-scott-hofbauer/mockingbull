@@ -1,0 +1,91 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "@xyflow/react/dist/base.css";
+
+/* Design tokens. Components use these names, never raw colours. */
+@theme {
+  --color-*: initial;
+  --color-ground: #09090f;
+  --color-surface: #11111b;
+  --color-raised: #191925;
+  --color-hover: #1f1f2d;
+  --color-line: #282838;
+  --color-line-strong: #3b3b50;
+  --color-ink: #f4f4f5;
+  --color-soft: #c4c4d2;
+  --color-muted: #9494a8;
+  --color-brand: #8b5cf6;
+  --color-brand-deep: #7c3aed; /* behind white text, where the lighter purple is too pale */
+  --color-violet: #a78bfa;
+  --color-gain: #34d399;
+  --color-loss: #f87171;
+  --color-transparent: transparent;
+  --color-white: #fff;
+
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1.1rem;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.2rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.35rem;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --animate-enter: enter 0.24s var(--ease-out);
+  --animate-overlay: overlay 0.16s ease-out;
+  --animate-pulse-soft: pulse-soft 1.6s ease-in-out infinite;
+
+  @keyframes enter {
+    from { opacity: 0; transform: translateY(4px); }
+  }
+  @keyframes overlay {
+    from { opacity: 0; }
+  }
+  @keyframes pulse-soft {
+    50% { opacity: 0.45; }
+  }
+}
+
+@layer base {
+  * { border-color: var(--color-line); }
+  html { background: var(--color-ground); scrollbar-color: var(--color-line-strong) transparent; }
+  body {
+    @apply bg-ground font-sans text-sm text-ink antialiased;
+    font-feature-settings: "cv11", "ss03";
+  }
+  button:not(:disabled), [role="button"] { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-violet); outline-offset: 2px; }
+  ::selection { background: rgb(139 92 246 / 0.35); }
+}
+
+@utility num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* React Flow: only its structure is imported, so its look is set here. */
+.react-flow { --xy-edge-stroke: var(--color-line-strong); --xy-background-color: transparent; }
+.react-flow__handle { opacity: 0; pointer-events: none; }
+.react-flow__edge-path { stroke-width: 1.5; transition: stroke 0.3s; }
+.react-flow__edge.done .react-flow__edge-path { stroke: rgb(167 139 250 / 0.55); }
+.react-flow__edge.stopped .react-flow__edge-path { stroke: rgb(248 113 113 / 0.6); }
+.react-flow__edge.flowing .react-flow__edge-path {
+  stroke: var(--color-violet);
+  stroke-dasharray: 5 5;
+  animation: flow 0.5s linear infinite;
+}
+.react-flow__node:focus-visible { outline: none; }
+@keyframes flow { to { stroke-dashoffset: -10; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}

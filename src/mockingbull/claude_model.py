@@ -5,16 +5,35 @@ agent can see or change them.
 """
 
 from collections.abc import Callable
+from decimal import Decimal
 from typing import Any, Final
 
 import anthropic
 
-from mockingbull.contract import Agent, ModelError, Reply, ToolResult
+from mockingbull.contract import Agent, ModelError, Reply, ToolResult, Usage
 
 DEFAULT_MODEL: Final = "claude-opus-5-6"
 MAX_STEPS: Final = 8  # requests per agent
 MAX_RUN_TOKENS: Final = 40_000  # input and output, across every agent in a run
 MAX_REPLY_TOKENS: Final = 10_000  # per request, including the model's thinking
+
+# US dollars per million tokens, input and output, in December 2026. Only used to show
+# an estimate: the caps above count tokens. A model that isn't listed shows no cost.
+PRICES: Final = {
+    "claude-opus-5-6": (Decimal(4), Decimal(20)),
+    "claude-opus-5-5": (Decimal(4), Decimal(20)),
+    "claude-sonnet-5-6": (Decimal(2), Decimal(10)),
+    "claude-sonnet-5-5": (Decimal(2), Decimal(10)),
+    "claude-haiku-5-5": (Decimal("0.10"), Decimal("0.50")),
+}
+
+
+def cost(model: str, input_tokens: int, output_tokens: int) -> Decimal | None:
+    if model not in PRICES:
+        return None
+    per_input, per_output = PRICES[model]
+    return (input_tokens * per_input + output_tokens * per_output) / 1_000_000
+
 
 _REPLY_RULES = """
 Reply with JSON. Put your result in `output` and set `failure` to null. If you can't
@@ -29,6 +48,7 @@ class ClaudeModel:
         self._client = client
         self._model = model
         self.tokens_used = 0
+        self.usage: dict[str, Usage] = {}
 
     def run(self, agent: Agent, prompt: str, call_tool: Callable[[str, Any], ToolResult]) -> str:
         messages: list[anthropic.types.MessageParam] = [{"role": "user", "content": prompt}]
@@ -111,4 +131,13 @@ class ClaudeModel:
             raise ModelError("could not reach the Claude API") from error
 
         self.tokens_used += response.usage.input_tokens + response.usage.output_tokens
+        before = self.usage.get(agent.name, Usage())
+        input_tokens = before.input_tokens + response.usage.input_tokens
+        output_tokens = before.output_tokens + response.usage.output_tokens
+        self.usage[agent.name] = Usage(
+            input_tokens,
+            output_tokens,
+            before.requests + 1,
+            cost(self._model, input_tokens, output_tokens),
+        )
         return response

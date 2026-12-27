@@ -4,6 +4,8 @@ from mockingbull.contract import Agent, ExecutiveDecision, ExecutiveInput
 
 AGENT = Agent(
     name="executive",
+    title="Executive",
+    specialty="executive",
     instructions="""\
 You are the executive of a paper-trading exercise. No real money is involved.
 

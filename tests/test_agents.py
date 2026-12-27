@@ -113,7 +113,7 @@ def test_agent_code_cannot_reach_the_ledger_or_limits():
         *(package / "agents").rglob("*.py"),
         *(
             package / f"{name}.py"
-            for name in ("claude_model", "contract", "data", "models", "runner", "tools")
+            for name in ("claude_model", "contract", "data", "events", "models", "runner", "tools")
         ),
     ]
     assert len(files) >= 8

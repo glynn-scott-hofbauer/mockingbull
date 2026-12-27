@@ -6,9 +6,12 @@ See README.md for the architecture and layout.
 ## Commands
 
 - Set up: `uv sync`
-- Demo: `uv run mockingbull demo`
+- App: `uv run mockingbull ui` (opens on the offline demo)
+- Demo in the terminal: `uv run mockingbull demo`
 - Live run (needs a key in `.env`, costs money): `uv run mockingbull run`
-- Tests: `uv run pytest`
+- Tests: `uv run pytest`, and `npm test --prefix frontend`
+- After any change in `frontend/`, or to an API model: `npm run build --prefix frontend`, and
+  commit the result in `src/mockingbull/web/static/`
 
 ## Approach
 
@@ -31,6 +34,12 @@ See README.md for the architecture and layout.
 - Data sources raise `DataError` when they fail, and return nothing for an unknown ticker.
 - Tests run offline with a fake model, or the real SDK on a mock HTTP transport.
 - Spending caps for live runs live in plain code (`claude_model.py`).
+- The web app only observes: the pipeline emits events (`events.py`), `recorder.py` records
+  them. The API can start a run and reset the demo. It can't place a trade or change a limit.
+- All trading, risk and portfolio maths stays in Python. The frontend only formats.
+- Demo and live never mix, and nothing falls back from live to demo data. Label made-up data.
+- The app shows recorded evidence, never invented reasoning, and only agents in the registry.
+- Frontend colours and type come from the tokens in `frontend/src/index.css`.
 - Never make a paid API call without the owner's go-ahead.
 
 ## This repo is public

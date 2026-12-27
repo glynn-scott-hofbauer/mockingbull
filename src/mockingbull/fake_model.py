@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from mockingbull.contract import Agent, ModelError, ToolResult
+from mockingbull.contract import Agent, ModelError, ToolResult, Usage
 
 
 @dataclass(frozen=True)
@@ -14,6 +14,8 @@ class Script:
 
 
 class FakeModel:
+    usage: Mapping[str, Usage] = {}  # nothing is spent
+
     def __init__(self, scripts: Mapping[str, Script]) -> None:
         """Take one script per agent name."""
         self._scripts = scripts

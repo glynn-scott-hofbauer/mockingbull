@@ -1,0 +1,5 @@
+# The built interface. It's committed so that running the app doesn't need Node.
+src/mockingbull/web/static/** linguist-generated -diff
+# The same bytes on every system, so a test can tell if the build is out of date.
+frontend/** text=auto eol=lf
+src/mockingbull/web/static/** text=auto eol=lf

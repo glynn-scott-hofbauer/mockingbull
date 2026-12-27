@@ -5,11 +5,11 @@ skip it. Agents are never given anything that can reach this module or the ledge
 Changing a limit means changing this file in a reviewed PR.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import Final
+from typing import Final, Literal
 
 from mockingbull.models import Quote, TradeProposal
 
@@ -38,6 +38,83 @@ def describe() -> list[str]:
     ]
 
 
+@dataclass(frozen=True)
+class Limit:
+    """One limit, for showing to people. The numbers above are what is enforced."""
+
+    id: str
+    label: str
+    rule: str
+    kind: Literal["max", "min", "never"]
+    value: Decimal | None  # a share of the portfolio, a number of trades, or days
+    unit: Literal["share", "trades", "days"] | None
+
+
+@dataclass(frozen=True)
+class Check:
+    """One limit applied to one trade."""
+
+    id: str
+    status: Literal["passed", "failed", "skipped"]
+    measured: Decimal | None = None  # in the limit's unit
+    reasons: tuple[str, ...] = ()
+    note: str = ""
+
+
+def limits() -> list[Limit]:
+    share = "of the portfolio's total value"
+    return [
+        Limit(
+            "trades_per_day",
+            "Trades per day",
+            f"At most {MAX_TRADES_PER_DAY} trades in a UTC day",
+            "max",
+            Decimal(MAX_TRADES_PER_DAY),
+            "trades",
+        ),
+        Limit(
+            "no_shorting",
+            "No shorting",
+            "A sale can't be larger than the holding",
+            "never",
+            None,
+            None,
+        ),
+        Limit(
+            "price_age",
+            "Price age",
+            f"Every price used is at most {MAX_QUOTE_AGE_DAYS} days old",
+            "max",
+            Decimal(MAX_QUOTE_AGE_DAYS),
+            "days",
+        ),
+        Limit(
+            "trade_size",
+            "Trade size",
+            f"A trade is at most {MAX_TRADE:.0%} {share}",
+            "max",
+            MAX_TRADE,
+            "share",
+        ),
+        Limit(
+            "position_size",
+            "Position size",
+            f"A position is at most {MAX_POSITION:.0%} {share} after a buy",
+            "max",
+            MAX_POSITION,
+            "share",
+        ),
+        Limit(
+            "cash_reserve",
+            "Cash reserve",
+            f"Cash is at least {MIN_CASH:.0%} {share} after a buy",
+            "min",
+            MIN_CASH,
+            "share",
+        ),
+    ]
+
+
 def check(
     proposal: TradeProposal,
     portfolio: Portfolio,
@@ -46,26 +123,59 @@ def check(
     today: date,
 ) -> list[str]:
     """Return every reason to reject the trade. An empty list means approved."""
-    reasons: list[str] = []
+    return reasons_in(assess(proposal, portfolio, quotes, trades_today, today))
 
+
+def reasons_in(checks: Iterable[Check]) -> list[str]:
+    return [reason for check in checks for reason in check.reasons]
+
+
+def assess(
+    proposal: TradeProposal,
+    portfolio: Portfolio,
+    quotes: Mapping[str, Quote],
+    trades_today: int,
+    today: date,
+) -> list[Check]:
+    """Apply every limit, in order. The trade is allowed only if none gives a reason."""
+    checks: list[Check] = []
+
+    def add(
+        id: str, reasons: list[str], measured: Decimal | int | None = None, note: str = ""
+    ) -> None:
+        checks.append(
+            Check(
+                id,
+                "failed" if reasons else "passed",
+                None if measured is None else Decimal(measured),
+                tuple(reasons),
+                note,
+            )
+        )
+
+    reasons = []
     if trades_today >= MAX_TRADES_PER_DAY:
         reasons.append(f"daily limit of {MAX_TRADES_PER_DAY} trades reached")
+    add("trades_per_day", reasons, trades_today + 1, "counting this trade")
 
     held = portfolio.positions.get(proposal.ticker, 0)
+    reasons = []
     if proposal.side == "sell" and proposal.quantity > held:
         reasons.append(
             f"no shorting: selling {proposal.quantity} {proposal.ticker} but holding {held}"
         )
+    add("no_shorting", reasons, note=f"{held} {proposal.ticker} held before this trade")
 
     # Every holding needs a usable price, or the percentages below mean nothing.
-    unpriced = False
-    for ticker in sorted({proposal.ticker, *portfolio.positions}):
-        problem = _quote_problem(ticker, quotes.get(ticker), today)
-        if problem:
-            reasons.append(problem)
-            unpriced = True
-    if unpriced:
-        return reasons
+    needed = sorted({proposal.ticker, *portfolio.positions})
+    problems = [_quote_problem(ticker, quotes.get(ticker), today) for ticker in needed]
+    reasons = [problem for problem in problems if problem]
+    ages = [(today - quotes[ticker].as_of).days for ticker in needed if ticker in quotes]
+    add("price_age", reasons, max(ages) if ages else None, "oldest price used")
+    if reasons:
+        for id in ("trade_size", "position_size", "cash_reserve"):
+            checks.append(Check(id, "skipped", note="needs a usable price for every holding"))
+        return checks
 
     total = portfolio.cash + sum(
         quotes[ticker].price * shares for ticker, shares in portfolio.positions.items()
@@ -73,26 +183,36 @@ def check(
     price = quotes[proposal.ticker].price
     trade_value = price * proposal.quantity
 
+    reasons = []
     if trade_value > MAX_TRADE * total:
         reasons.append(
             f"trade is {trade_value / total:.2%} of the portfolio, limit {MAX_TRADE:.0%}"
         )
+    add("trade_size", reasons, trade_value / total)
 
     # Sells only ever shrink a position and raise cash, so these apply to buys.
-    if proposal.side == "buy":
-        position_value = price * (held + proposal.quantity)
-        if position_value > MAX_POSITION * total:
-            reasons.append(
-                f"position would be {position_value / total:.2%} of the portfolio, "
-                f"limit {MAX_POSITION:.0%}"
-            )
-        cash_after = portfolio.cash - trade_value
-        if cash_after < MIN_CASH * total:
-            reasons.append(
-                f"cash would be {cash_after / total:.2%} of the portfolio, minimum {MIN_CASH:.0%}"
-            )
+    if proposal.side == "sell":
+        for id in ("position_size", "cash_reserve"):
+            checks.append(Check(id, "skipped", note="applies to buys only"))
+        return checks
 
-    return reasons
+    position_value = price * (held + proposal.quantity)
+    reasons = []
+    if position_value > MAX_POSITION * total:
+        reasons.append(
+            f"position would be {position_value / total:.2%} of the portfolio, "
+            f"limit {MAX_POSITION:.0%}"
+        )
+    add("position_size", reasons, position_value / total, "after this trade")
+
+    cash_after = portfolio.cash - trade_value
+    reasons = []
+    if cash_after < MIN_CASH * total:
+        reasons.append(
+            f"cash would be {cash_after / total:.2%} of the portfolio, minimum {MIN_CASH:.0%}"
+        )
+    add("cash_reserve", reasons, cash_after / total, "after this trade")
+    return checks
 
 
 def _quote_problem(ticker: str, quote: Quote | None, today: date) -> str | None:

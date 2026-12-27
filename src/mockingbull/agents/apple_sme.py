@@ -6,6 +6,8 @@ from mockingbull.tools import FUNDAMENTALS, RECENT_CLOSES
 AGENT = Agent(
     name="apple_sme",
     ticker="AAPL",
+    title="Apple expert",
+    specialty="company",
     instructions="""\
 You are the subject-matter expert on Apple (AAPL) for a paper-trading exercise.
 
