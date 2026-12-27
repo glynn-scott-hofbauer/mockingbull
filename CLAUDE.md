@@ -28,6 +28,7 @@ See README.md for the architecture and layout.
 - Code validates agent output before anything acts on it (`runner.py`). Analysts must
   cite facts they actually read.
 - Prices come from data, never from an agent.
+- Data sources raise `DataError` when they fail, and return nothing for an unknown ticker.
 - Tests run offline with a fake model, or the real SDK on a mock HTTP transport.
 - Spending caps for live runs live in plain code (`claude_model.py`).
 - Never make a paid API call without the owner's go-ahead.
@@ -36,7 +37,8 @@ See README.md for the architecture and layout.
 
 - Never commit secrets or personal details. They go in `.env` (gitignored), with
   placeholders in `.env.example`.
-- Don't commit licensed market data. Demo prices are made up and labelled as such.
+- Don't commit licensed market data or paste it into PRs: Tiingo's free plan is for
+  personal use only. It stays in `data/` (gitignored). Demo and test data is made up.
 - Check the full diff before every commit.
 
 ## Git workflow

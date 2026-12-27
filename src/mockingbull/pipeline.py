@@ -14,7 +14,7 @@ from mockingbull.contract import (
     FiledReport,
     Model,
 )
-from mockingbull.data import MarketData
+from mockingbull.data import DataError, MarketData
 from mockingbull.ledger import Decision, Ledger
 from mockingbull.runner import run_agent
 
@@ -37,7 +37,7 @@ def run(
     ledger: Ledger,
     today: date,
 ) -> RunResult:
-    """Any agent failure ends the run without a trade."""
+    """Any agent or data failure ends the run without a trade."""
     reports: list[FiledReport] = []
     for agent in analysts:
         inputs = AnalystInput(today=today, ticker=agent.ticker)
@@ -48,9 +48,14 @@ def run(
 
     portfolio = ledger.portfolio()
     covered = {agent.ticker for agent in analysts if agent.ticker}
-    quotes = [
-        closes[-1] for t in sorted(covered | set(portfolio.positions)) if (closes := data.closes(t))
-    ]
+    try:
+        quotes = [
+            closes[-1]
+            for ticker in sorted(covered | set(portfolio.positions))
+            if (closes := data.closes(ticker))
+        ]
+    except DataError as error:
+        return RunResult(tuple(reports), failure=AgentFailure("prices", str(error)))
 
     decision = run_agent(
         executive,

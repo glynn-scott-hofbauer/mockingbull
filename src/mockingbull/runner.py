@@ -14,7 +14,7 @@ from mockingbull.contract import (
     Reply,
     ToolResult,
 )
-from mockingbull.data import MarketData
+from mockingbull.data import DataError, MarketData
 
 
 def run_agent(
@@ -46,6 +46,8 @@ def run_agent(
         raw = model.run(agent, inputs.model_dump_json(), call_tool)
     except ModelError as error:
         return AgentFailure(agent.name, f"model error: {error}")
+    except DataError as error:
+        return AgentFailure(agent.name, f"data error: {error}")
 
     try:
         reply = Reply[agent.output_type].model_validate_json(raw)
