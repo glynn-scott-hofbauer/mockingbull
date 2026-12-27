@@ -112,6 +112,10 @@ failure.
    fake model, so the whole demo runs offline
 3. **Live model:** real Claude calls on the demo data, with a cap on steps and tokens
 4. **Live data:** SEC EDGAR filings and end-of-day prices, which completes the MVP
+5. **Visual interface:** a polished, intuitive local web app around all of it. Start a
+   run and watch the agents work, open a report to see the evidence behind each claim,
+   see why a trade was approved or rejected, and follow the paper portfolio. It still
+   starts with one command and has an offline demo, and it can't change the risk limits
 
 Later: a market analyst, a flow watcher, more companies, scheduled runs and
 performance tracking.
