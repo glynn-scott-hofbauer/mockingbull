@@ -26,6 +26,18 @@ class Portfolio:
     positions: Mapping[str, int]  # ticker -> whole shares
 
 
+def describe() -> list[str]:
+    """The limits in words, so the executive can propose trades that could pass."""
+    return [
+        f"A trade can be at most {MAX_TRADE:.0%} of the portfolio's total value.",
+        f"A position can be at most {MAX_POSITION:.0%} of it after a buy.",
+        f"Cash must be at least {MIN_CASH:.0%} of it after a buy.",
+        f"At most {MAX_TRADES_PER_DAY} trades a day.",
+        f"Prices can be at most {MAX_QUOTE_AGE_DAYS} days old.",
+        "No shorting and no borrowing.",
+    ]
+
+
 def check(
     proposal: TradeProposal,
     portfolio: Portfolio,
@@ -77,8 +89,7 @@ def check(
         cash_after = portfolio.cash - trade_value
         if cash_after < MIN_CASH * total:
             reasons.append(
-                f"cash would be {cash_after / total:.2%} of the portfolio, "
-                f"minimum {MIN_CASH:.0%}"
+                f"cash would be {cash_after / total:.2%} of the portfolio, minimum {MIN_CASH:.0%}"
             )
 
     return reasons

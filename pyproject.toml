@@ -4,7 +4,11 @@ version = "0.1.0"
 description = "A paper-trading app for learning agentic-first design. No real money, ever."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["pydantic>=2.10"]
+dependencies = [
+    "anthropic>=2.25.0",
+    "pydantic>=2.10",
+    "python-dotenv>=1.2.5",
+]
 
 [project.scripts]
 mockingbull = "mockingbull.cli:main"

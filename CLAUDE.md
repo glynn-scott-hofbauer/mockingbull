@@ -7,6 +7,7 @@ See README.md for the architecture and layout.
 
 - Set up: `uv sync`
 - Demo: `uv run mockingbull demo`
+- Live run (needs a key in `.env`, costs money): `uv run mockingbull run`
 - Tests: `uv run pytest`
 
 ## Approach
@@ -27,7 +28,9 @@ See README.md for the architecture and layout.
 - Code validates agent output before anything acts on it (`runner.py`). Analysts must
   cite facts they actually read.
 - Prices come from data, never from an agent.
-- Tests run offline with a fake model.
+- Tests run offline with a fake model, or the real SDK on a mock HTTP transport.
+- Spending caps for live runs live in plain code (`claude_model.py`).
+- Never make a paid API call without the owner's go-ahead.
 
 ## This repo is public
 

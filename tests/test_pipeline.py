@@ -69,6 +69,7 @@ def test_executive_sees_reports_prices_and_portfolio(ledger):
     assert [q["price"] for q in seen["quotes"]] == ["200.00"]
     assert Decimal(seen["cash"]) == Decimal(98_000)
     assert seen["positions"] == {"AAPL": 10}
+    assert "A trade can be at most 5% of the portfolio's total value." in seen["risk_limits"]
 
 
 def test_risk_check_overrules_the_executive(ledger):

@@ -99,6 +99,7 @@ class ExecutiveInput(Strict):
     quotes: list[Quote]
     cash: Decimal
     positions: dict[str, int]
+    risk_limits: list[str]  # for information: changing this text changes nothing
 
 
 # --- What an agent is ---

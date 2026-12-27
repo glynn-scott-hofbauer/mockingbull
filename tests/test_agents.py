@@ -111,7 +111,10 @@ def test_agent_code_cannot_reach_the_ledger_or_limits():
     package = Path(mockingbull.__file__).parent
     files = [
         *(package / "agents").rglob("*.py"),
-        *(package / f"{name}.py" for name in ("contract", "data", "models", "runner", "tools")),
+        *(
+            package / f"{name}.py"
+            for name in ("claude_model", "contract", "data", "models", "runner", "tools")
+        ),
     ]
     assert len(files) >= 8
     for file in files:
