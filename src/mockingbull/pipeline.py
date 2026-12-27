@@ -15,6 +15,7 @@ from mockingbull.contract import (
     Model,
 )
 from mockingbull.data import DataError, MarketData
+from mockingbull.events import AgentFinished, Observer, PricesRead, ignore
 from mockingbull.ledger import Decision, Ledger
 from mockingbull.runner import run_agent
 
@@ -29,6 +30,13 @@ class RunResult:
     outcome: Decision | None = None
 
 
+@dataclass(frozen=True)
+class TradeDecided:
+    """An event: the risk check has ruled, and the ledger has acted on it."""
+
+    decision: Decision
+
+
 def run(
     analysts: Sequence[Agent],
     executive: Agent,
@@ -36,14 +44,19 @@ def run(
     model: Model,
     ledger: Ledger,
     today: date,
+    observe: Observer = ignore,
 ) -> RunResult:
-    """Any agent or data failure ends the run without a trade."""
+    """Any agent or data failure ends the run without a trade.
+
+    `observe` is told what happens as it happens. It can't change the run.
+    """
     reports: list[FiledReport] = []
     for agent in analysts:
         inputs = AnalystInput(today=today, ticker=agent.ticker)
-        report = run_agent(agent, inputs, data, model)
+        report = run_agent(agent, inputs, data, model, observe)
         if isinstance(report, AgentFailure):
             return RunResult(tuple(reports), failure=report)
+        observe(AgentFinished(agent.name, report))
         reports.append(FiledReport(agent=agent.name, ticker=agent.ticker, report=report))
 
     portfolio = ledger.portfolio()
@@ -57,6 +70,7 @@ def run(
     except DataError as error:
         return RunResult(tuple(reports), failure=AgentFailure("prices", str(error)))
 
+    observe(PricesRead(tuple(quotes), portfolio.cash, dict(portfolio.positions)))
     decision = run_agent(
         executive,
         ExecutiveInput(
@@ -69,12 +83,15 @@ def run(
         ),
         data,
         model,
+        observe,
     )
     if isinstance(decision, AgentFailure):
         return RunResult(tuple(reports), failure=decision)
+    observe(AgentFinished(executive.name, decision))
     if decision.proposal is None:
         return RunResult(tuple(reports), decision=decision)
 
     # The ledger checks against the same prices the executive saw.
     outcome = ledger.submit(decision.proposal, quotes)
+    observe(TradeDecided(outcome))
     return RunResult(tuple(reports), decision=decision, outcome=outcome)

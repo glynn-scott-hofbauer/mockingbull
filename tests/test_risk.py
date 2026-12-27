@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from mockingbull.models import Quote, TradeProposal
-from mockingbull.risk import Portfolio, check
+from mockingbull.risk import Portfolio, assess, check, limits
 
 TODAY = date(2026, 1, 5)
 
@@ -82,3 +82,24 @@ def test_every_holding_needs_a_price():
 
 def test_all_reasons_are_reported():
     assert len(run("buy", 900, cash=100_000, trades_today=5)) == 4
+
+
+def test_every_limit_is_reported_whatever_the_outcome():
+    ids = [limit.id for limit in limits()]
+    stale = {"AAPL": Quote(ticker="AAPL", price=Decimal(100), as_of=TODAY - timedelta(days=5))}
+    for side, quantity, quotes in (
+        ("buy", 10, None),
+        ("buy", 900, None),
+        ("sell", 10, None),
+        ("buy", 10, stale),
+        ("buy", 10, {}),
+    ):
+        fresh = {"AAPL": Quote(ticker="AAPL", price=Decimal(100), as_of=TODAY)}
+        proposal = TradeProposal(ticker="AAPL", side=side, quantity=quantity, rationale="test")
+        portfolio = Portfolio(Decimal(98_000), {"AAPL": 20})
+        args = (proposal, portfolio, fresh if quotes is None else quotes, 0, TODAY)
+        checks = assess(*args)
+        assert [c.id for c in checks] == ids
+        assert all(bool(c.reasons) == (c.status == "failed") for c in checks)
+        # What people are shown and what is enforced can't differ.
+        assert [reason for c in checks for reason in c.reasons] == check(*args)

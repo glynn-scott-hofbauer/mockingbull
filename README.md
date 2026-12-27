@@ -9,10 +9,12 @@ Nothing here is investment advice.
 
 ## Status
 
-Milestone 4 of 5: the MVP is complete. An Apple expert agent reads real filings and
-prices, an executive agent decides, and allowed trades go into a paper ledger. An
-offline demo does the same with scripted agents and made-up data. Next is a visual
-interface; see the [roadmap](#roadmap).
+All five first milestones are done. An Apple expert agent reads real filings and
+prices, an executive agent decides, and allowed trades go into a paper ledger. A local
+web app shows every step, and an offline demo does the same with scripted agents and
+made-up data. See the [roadmap](#roadmap) for what could come next.
+
+![The agent command center after the risk engine rejects a trade in the demo](docs/agents.png)
 
 ## Quick start
 
@@ -25,18 +27,20 @@ Set up:
 uv sync
 ```
 
-Run the demo:
+Open the app:
 
 ```bash
-uv run mockingbull demo
+uv run mockingbull ui
 ```
 
-After setup, the demo works offline with no API key and saves nothing. It runs the
-pipeline three times:
+It opens in your browser on the **Demo** workspace, which works offline with no API key.
+The demo starts with a few months of made-up history. Pick **Run analysis** and choose a
+story, such as a greedy executive or a made-up source, to watch it go through the real
+pipeline and risk check. Demo runs disappear when you stop the app.
 
-1. A sensible trade is approved and recorded.
-2. The executive asks for too much, and the risk check rejects it.
-3. The Apple expert cites a source that doesn't exist, so the run stops.
+To see the same idea in the terminal instead, run `uv run mockingbull demo`.
+
+![The overview, with made-up demo data](docs/overview.png)
 
 ### Run it for real
 
@@ -55,12 +59,17 @@ Copy the example settings file, then fill in `.env`, which git ignores:
 cp .env.example .env
 ```
 
+Then switch the app to **Live** and pick **Run analysis**. It shows the most the run
+should cost and asks before spending anything. Or start one from the terminal, which
+doesn't ask:
+
 ```bash
 uv run mockingbull run
 ```
 
-It makes one pass through the pipeline. Approved trades are saved in `data/paper.db`
-and carry over to the next run. To start again with $100,000, delete that file.
+Either way, it makes one pass through the pipeline. Trades and a record of each run are
+saved in `data/paper.db` and carry over to the next one. To start again with $100,000,
+delete that file.
 
 [Spending caps](#spending-caps) limit what a run can use. The default model requires
 Anthropic to keep your requests for 30 days. To use another Claude model, set
@@ -112,6 +121,33 @@ These limits protect against anything an agent *says*. They can't protect agains
 someone editing the code, which is why agents get read-only tools and never get to
 run code. A test checks that agent code never imports the ledger or the risk limits.
 
+### The web app
+
+```mermaid
+flowchart LR
+    pipeline["Pipeline"] -->|events| recorder["Recorder"]
+    recorder --> history[("Run history")]
+    recorder -->|live updates| server["Local server"]
+    history --> server
+    ledger[("Paper ledger")] --> server
+    server --> browser["Browser"]
+    browser -->|start a run| server
+```
+
+- **It watches and never decides.** The pipeline announces each step, and a recorder
+  writes it down: what was read, what was claimed, every limit checked, durations,
+  tokens and cost. The screens show that record. The only things the browser can do are
+  start a run and reset the demo.
+- **The sums are done in Python.** The browser gets finished figures and formats them.
+  Limits shown on screen come from `risk.py`, so there is no second copy.
+- **It shows what agents wrote,** not a guess at how they thought.
+- **Demo and live never mix.** Each has its own file, and its name is in every address.
+  If live prices can't be updated, the app says so and shows the last saved ones. It
+  never falls back to demo data.
+- **It stays on your computer.** The server only accepts connections from the machine
+  it runs on, and other websites can't make it start a run. Keys are read from `.env`
+  by the server and never sent to the browser.
+
 ## Project layout
 
 ```
@@ -135,8 +171,23 @@ src/mockingbull/
   fake_model.py   A scripted stand-in for a real model
   demo.py         The demo's made-up data and scripts
   live.py         A run with the real model and real data
+  events.py       What the pipeline announces as it goes
+  recorder.py     Turns those events into a record of the run
+  records.py      What a record holds
+  history.py      Saves records and the prices they used
+  performance.py  Holdings, gains and value over time
   report.py       Prints results
   cli.py          The command line
+  web/
+    server.py     The local server and its API
+    workspaces.py Demo and live, and running in the background
+    demo_story.py The demo's past, its stories and made-up prices
+    static/       The built interface (generated)
+frontend/src/
+  pages/          One file per screen
+  components/     app/ (the shell, tables, chart), runs/ (how a run is shown), ui/ (basics)
+  lib/            API types (generated), data loading and formatting
+  index.css       Colours, type and other design tokens
 tests/            Offline tests; network access is blocked
 ```
 
@@ -199,6 +250,8 @@ report automatically.
 
    AGENT = Agent(
        name="microsoft_sme",
+       title="Microsoft expert",
+       specialty="company",  # its icon and label in the app; contract.py lists them
        ticker="MSFT",  # leave out for an analyst that doesn't cover one company
        instructions="You are the subject-matter expert on Microsoft (MSFT). ...",
        input_type=AnalystInput,
@@ -215,13 +268,45 @@ report automatically.
    ANALYSTS = (apple_sme.AGENT, microsoft_sme.AGENT)
    ```
 
-3. For the demo, also add a script for it to each scenario in `demo.py`, and made-up
-   data for its company to `DemoData`. Without them the new agent fails, and the demo
-   makes no trade. Live runs need nothing more for a US company that files with the
+   It now has a place in the app's diagram, agent list and run records, with nothing to
+   change in `frontend/`.
+
+3. For the demos, also add a script for it to each scenario in `demo.py` and to
+   `Story.scripts` in `web/demo_story.py`, and made-up data for its company to
+   `DemoData` and `DemoMarket`. Without them the new agent fails, and the demos make no
+   trade. Live runs need nothing more for a US company that files with the
    SEC, though some report under different names, so a few figures may be missing.
 
 If it needs something new to read, add a tool to `tools.py`. Tools receive market data
 and nothing else, so they can't change anything.
+
+## Changing the interface
+
+Running the app doesn't need Node, because the built interface is committed. Changing it
+needs [Node](https://nodejs.org) 22.12 or newer:
+
+```bash
+npm ci --prefix frontend
+```
+
+Start the app with `uv run mockingbull ui --no-open`, and in a second terminal start the
+interface, which updates as you edit:
+
+```bash
+npm run dev --prefix frontend
+```
+
+When you're done, build it and commit the result. A Python test fails if you forget:
+
+```bash
+npm run build --prefix frontend
+```
+
+The build also generates the API types from the Python code, so a mismatch between the
+two is a build error. The interface's own tests run with `npm test --prefix frontend`.
+
+It uses React, TypeScript, Tailwind, Radix, React Flow, Recharts and Lucide icons. The
+[Geist](https://vercel.com/font) fonts are bundled under the SIL Open Font License.
 
 ## Roadmap
 
@@ -230,10 +315,8 @@ and nothing else, so they can't change anything.
    and a fake model, so the whole demo runs offline
 3. **Live model** (done): real Claude calls on the demo data, capped steps and tokens
 4. **Live data** (done): SEC EDGAR filings and end-of-day prices, completing the MVP
-5. **Visual interface:** a polished, intuitive local web app around all of it. Start a
-   run and watch the agents work, open a report to see the evidence behind each claim,
-   see why a trade was approved or rejected, and follow the paper portfolio. It still
-   starts with one command and has an offline demo, and it can't change the risk limits
+5. **Visual interface** (done): a local web app to start runs, watch the agents work,
+   see the evidence behind each claim and why a trade was approved or rejected, and
+   follow the paper portfolio
 
-Later: a market analyst, a flow watcher, more companies, scheduled runs and
-performance tracking.
+Later: a market analyst, a flow watcher, more companies and scheduled runs.

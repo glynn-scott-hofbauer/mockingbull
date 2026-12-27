@@ -5,7 +5,7 @@ An agent is data, not code: it says what it takes, what it may read and what it
 returns. `runner.py` does the work, the same way for every agent.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -75,6 +75,7 @@ class AgentFailure:
 
     agent: str
     reason: str
+    stage: Literal["work", "validation"] = "work"  # validation: it replied, but unusably
 
 
 # --- What agents are given ---
@@ -104,6 +105,10 @@ class ExecutiveInput(Strict):
 
 # --- What an agent is ---
 
+Specialty = Literal[
+    "company", "technical", "fundamental", "market", "sentiment", "research", "executive"
+]
+
 
 @dataclass(frozen=True)
 class Tool:
@@ -123,6 +128,9 @@ class Agent:
     output_type: type[AgentOutput]
     tools: tuple[Tool, ...] = ()
     ticker: str | None = None  # the company an SME covers
+    # For people, not the model: how the interface names and groups it.
+    title: str = ""
+    specialty: Specialty = "research"
 
 
 # --- What runs an agent ---
@@ -138,7 +146,17 @@ class ModelError(Exception):
     """The model could not produce a reply."""
 
 
+@dataclass(frozen=True)
+class Usage:
+    input_tokens: int = 0
+    output_tokens: int = 0
+    requests: int = 0
+    cost_usd: Decimal | None = None  # an estimate; None if the price isn't known
+
+
 class Model(Protocol):
+    usage: Mapping[str, Usage]  # by agent name; empty for a model that costs nothing
+
     def run(self, agent: Agent, prompt: str, call_tool: Callable[[str, Any], ToolResult]) -> str:
         """Work through any tool calls, then return a `Reply` as JSON.
 
