@@ -20,9 +20,12 @@ See README.md for the architecture and layout.
 - Hard risk limits live in plain code (`risk.py`). No agent can change or bypass them.
 - `Ledger.submit` is the only way to record a trade, and it always runs the risk check.
 - Every agent follows one shared contract: inputs, read-only tools, structured output,
-  explicit failure. Adding one means adding one file or folder and registering it,
-  without editing the others.
-- Code validates agent output before anything acts on it.
+  explicit failure (`contract.py`). Adding one means adding one file in `agents/` and
+  listing it in `agents/registry.py`, without editing the others.
+- Any agent failure ends the run without a trade.
+- Agents and tools never import the ledger, risk limits or pipeline. A test enforces it.
+- Code validates agent output before anything acts on it (`runner.py`). Analysts must
+  cite facts they actually read.
 - Prices come from data, never from an agent.
 - Tests run offline with a fake model.
 

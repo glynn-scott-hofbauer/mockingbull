@@ -9,8 +9,9 @@ Nothing here is investment advice.
 
 ## Status
 
-Milestone 1 of 4: the risk check and paper ledger work. **There are no agents
-yet**, so the demo uses hardcoded proposals. See the [roadmap](#roadmap).
+Milestone 2 of 4: the whole pipeline runs, from an Apple expert agent to the paper
+ledger. **The agents follow a script for now**: no real AI model is connected, and
+the company data is made up. See the [roadmap](#roadmap).
 
 ## Quick start
 
@@ -29,8 +30,12 @@ Run the demo:
 uv run mockingbull demo
 ```
 
-After setup, the demo works offline with no API key. It uses a made-up price and
-saves nothing. You'll see one trade approved and two rejected, with the reasons.
+After setup, the demo works offline with no API key and saves nothing. It runs the
+pipeline three times:
+
+1. A sensible trade is approved and recorded.
+2. The executive asks for too much, and the risk check rejects it.
+3. The Apple expert cites a source that doesn't exist, so the run stops.
 
 Run the tests, which also work offline:
 
@@ -40,23 +45,29 @@ uv run pytest
 
 ## Architecture
 
-Solid boxes exist today. Dashed boxes are planned.
-
 ```mermaid
 flowchart LR
-    data["Data<br/>(read-only)"] --> sme["Company SME agent"]
-    sme --> v1["Validate"] --> exec["Executive agent"]
-    exec --> v2["Validate proposal"]
-    v2 --> risk["Risk check<br/>(plain code)"]
+    data["Data<br/>(read-only, made up for now)"] -->|tools| sme["Apple SME agent"]
+    sme --> v1["Validate report<br/>and citations"]
+    v1 --> exec["Executive agent"]
+    exec --> v2["Validate decision"]
+    v2 -->|proposal| risk["Risk check<br/>(plain code)"]
     risk -->|approved| ledger[("Paper ledger")]
-    risk -->|rejected| reasons["Reasons"]
-
-    classDef planned stroke-dasharray: 5 5
-    class data,sme,v1,exec planned
+    risk -->|rejected| none["No trade"]
+    v1 -->|failure| none
+    v2 -->|failure or no proposal| none
 ```
+
+SME means subject-matter expert: an agent that studies one company.
 
 - **Agents only propose.** A proposal holds a ticker, a side, a whole number of
   shares and a rationale. It has no price, because prices come from data.
+- **Every agent is run the same way.** `runner.py` gives it its inputs and tools,
+  then validates the reply. The result is a valid output or an explicit failure, and
+  any failure ends the run without a trade.
+- **Claims need evidence.** Every claim in a report must cite facts the agent
+  actually read. This catches invented sources, but not a wrong conclusion drawn from
+  a real one.
 - **One way in.** `Ledger.submit` is the only method that records a trade. It
   validates the proposal, runs the risk check and writes the trade in one step.
 - **Trades are the source of truth.** Cash and positions are worked out from the
@@ -64,17 +75,28 @@ flowchart LR
 
 These limits protect against anything an agent *says*. They can't protect against
 someone editing the code, which is why agents get read-only tools and never get to
-run code.
+run code. A test checks that agent code never imports the ledger or the risk limits.
 
 ## Project layout
 
 ```
 src/mockingbull/
-  models.py   Trade proposals and quotes, with their validation
-  risk.py     The hard risk limits and the check
-  ledger.py   The paper ledger (SQLite)
-  cli.py      The command line
-tests/        Offline tests; network access is blocked
+  agents/
+    registry.py   Every agent in use
+    apple_sme.py  The Apple expert
+    executive.py  Reads the reports and may propose a trade
+  contract.py     What every agent takes, returns and is made of
+  runner.py       Runs any agent and validates its reply
+  tools.py        The read-only tools agents can be given
+  data.py         What a data source looks like
+  pipeline.py     Analysts, then executive, then ledger
+  models.py       Trade proposals and quotes, with their validation
+  risk.py         The hard risk limits and the check
+  ledger.py       The paper ledger (SQLite)
+  fake_model.py   A scripted stand-in for a real model
+  demo.py         The demo's made-up data and scripts
+  cli.py          The command line
+tests/            Offline tests; network access is blocked
 ```
 
 ## Risk limits
@@ -100,16 +122,45 @@ Two consequences to know about:
 
 ## How to add an agent
 
-Not possible yet; this arrives in milestone 2. The design goal is one new file or
-folder plus one line to register it, without editing any other agent. Every agent
-will follow one contract: inputs, read-only tools, structured output, and explicit
-failure.
+An analyst is one new file plus its entry in the registry. The executive receives its
+report automatically.
+
+1. Create a file in `src/mockingbull/agents/`, such as `microsoft_sme.py`:
+
+   ```python
+   from mockingbull.contract import Agent, AnalystInput, AnalystReport
+   from mockingbull.tools import FUNDAMENTALS, RECENT_CLOSES
+
+   AGENT = Agent(
+       name="microsoft_sme",
+       ticker="MSFT",  # leave out for an analyst that doesn't cover one company
+       instructions="You are the subject-matter expert on Microsoft (MSFT). ...",
+       input_type=AnalystInput,
+       output_type=AnalystReport,
+       tools=(FUNDAMENTALS, RECENT_CLOSES),
+   )
+   ```
+
+2. List it in `src/mockingbull/agents/registry.py`:
+
+   ```python
+   from mockingbull.agents import apple_sme, executive, microsoft_sme
+
+   ANALYSTS = (apple_sme.AGENT, microsoft_sme.AGENT)
+   ```
+
+3. Until a real model is connected, also add a script for it to each scenario in
+   `demo.py`, and made-up data for its company to `DemoData`. Without them the new
+   agent fails, and the run ends without a trade.
+
+If it needs something new to read, add a tool to `tools.py`. Tools receive market data
+and nothing else, so they can't change anything.
 
 ## Roadmap
 
 1. **Risk check and paper ledger** (done)
-2. **Agent pipeline:** the shared contract, an Apple SME, the executive agent and a
-   fake model, so the whole demo runs offline
+2. **Agent pipeline** (done): the shared contract, an Apple SME, the executive agent
+   and a fake model, so the whole demo runs offline
 3. **Live model:** real Claude calls on the demo data, with a cap on steps and tokens
 4. **Live data:** SEC EDGAR filings and end-of-day prices, which completes the MVP
 
