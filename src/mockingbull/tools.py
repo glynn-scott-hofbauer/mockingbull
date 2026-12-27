@@ -22,13 +22,14 @@ def _recent_closes(data: MarketData, args: TickerArgs) -> list[Fact]:
 
 FUNDAMENTALS = Tool(
     name="get_fundamentals",
-    description="Reported financial facts for a company.",
+    description="Annual and quarterly figures from a company's SEC filings. The fourth quarter isn't"
+    " reported on its own, only as part of the year.",
     args_type=TickerArgs,
     read=_fundamentals,
 )
 RECENT_CLOSES = Tool(
     name="get_recent_closes",
-    description="Recent daily closing prices for a company, oldest first.",
+    description="Recent daily closing prices for a company, oldest first. Not adjusted for splits.",
     args_type=TickerArgs,
     read=_recent_closes,
 )

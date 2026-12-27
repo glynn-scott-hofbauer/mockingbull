@@ -9,9 +9,10 @@ Nothing here is investment advice.
 
 ## Status
 
-Milestone 3 of 5: the whole pipeline runs, from an Apple expert agent to the paper
-ledger, either with scripted agents or with a real Claude model. **The company data
-is still made up.** See the [roadmap](#roadmap).
+Milestone 4 of 5: the MVP is complete. An Apple expert agent reads real filings and
+prices, an executive agent decides, and allowed trades go into a paper ledger. An
+offline demo does the same with scripted agents and made-up data. Next is a visual
+interface; see the [roadmap](#roadmap).
 
 ## Quick start
 
@@ -37,11 +38,18 @@ pipeline three times:
 2. The executive asks for too much, and the risk check rejects it.
 3. The Apple expert cites a source that doesn't exist, so the run stops.
 
-### Run it with a real model
+### Run it for real
 
-This needs a [Claude API key](https://platform.claude.com/keys/api-keys) and
-**costs real money**, though the trades are still pretend. Copy the example settings
-file, then put your key in `.env`, which git ignores:
+This uses a real Claude model on real Apple data. The trades are still pretend, but
+the model **costs real money**. You need three settings:
+
+| Setting | What it is |
+|---|---|
+| `ANTHROPIC_API_KEY` | A [Claude API key](https://platform.claude.com/keys/api-keys) |
+| `TIINGO_API_KEY` | A free key from [Tiingo](https://www.tiingo.com), for prices |
+| `SEC_CONTACT` | A name and email. The SEC refuses automated visitors that don't give an email address; it's sent only to them |
+
+Copy the example settings file, then fill in `.env`, which git ignores:
 
 ```bash
 cp .env.example .env
@@ -51,10 +59,16 @@ cp .env.example .env
 uv run mockingbull run
 ```
 
-It makes one pass through the pipeline on the made-up data and saves nothing.
+It makes one pass through the pipeline. Approved trades are saved in `data/paper.db`
+and carry over to the next run. To start again with $100,000, delete that file.
+
 [Spending caps](#spending-caps) limit what a run can use. The default model requires
 Anthropic to keep your requests for 30 days. To use another Claude model, set
 `MOCKINGBULL_MODEL` in `.env`.
+
+**Keep the data to yourself.** Tiingo's free plan is for personal use and doesn't
+allow sharing its prices. Downloads and the ledger stay in `data/`, which git ignores.
+Recent prices are also sent to the Claude API as part of each run.
 
 ### Run the tests
 
@@ -68,7 +82,7 @@ uv run pytest
 
 ```mermaid
 flowchart LR
-    data["Data<br/>(read-only, made up for now)"] -->|tools| sme["Apple SME agent"]
+    data["SEC filings and prices<br/>(read-only)"] -->|tools| sme["Apple SME agent"]
     sme --> v1["Validate report<br/>and citations"]
     v1 --> exec["Executive agent"]
     exec --> v2["Validate decision"]
@@ -110,6 +124,9 @@ src/mockingbull/
   runner.py       Runs any agent and validates its reply
   tools.py        The read-only tools agents can be given
   data.py         What a data source looks like
+  edgar.py        Fundamentals from SEC filings
+  tiingo.py       End-of-day prices
+  fetch.py        Downloads, with a local copy
   claude_model.py Runs an agent on a real Claude model, with spending caps
   pipeline.py     Analysts, then executive, then ledger
   models.py       Trade proposals and quotes, with their validation
@@ -117,7 +134,7 @@ src/mockingbull/
   ledger.py       The paper ledger (SQLite)
   fake_model.py   A scripted stand-in for a real model
   demo.py         The demo's made-up data and scripts
-  live.py         A run with the real model
+  live.py         A run with the real model and real data
   report.py       Prints results
   cli.py          The command line
 tests/            Offline tests; network access is blocked
@@ -146,6 +163,12 @@ Two consequences to know about:
 - If one holding has no recent price, all trading stops, because the portfolio
   can't be valued.
 - Closing a full 10% position takes at least two trades.
+
+## What isn't modelled
+
+Trades fill at the latest closing price, with no fees. Dividends are ignored. **Stock
+splits aren't handled:** after one, the ledger still holds the old number of shares at
+the new price, so the portfolio's value would be wrong.
 
 ## Spending caps
 
@@ -192,9 +215,10 @@ report automatically.
    ANALYSTS = (apple_sme.AGENT, microsoft_sme.AGENT)
    ```
 
-3. For the demo, also add a script for it to each scenario in `demo.py`. While the data
-   is made up, add some for its company to `DemoData` too. Without them the new agent
-   fails, and the run ends without a trade.
+3. For the demo, also add a script for it to each scenario in `demo.py`, and made-up
+   data for its company to `DemoData`. Without them the new agent fails, and the demo
+   makes no trade. Live runs need nothing more for a US company that files with the
+   SEC, though some report under different names, so a few figures may be missing.
 
 If it needs something new to read, add a tool to `tools.py`. Tools receive market data
 and nothing else, so they can't change anything.
@@ -205,7 +229,7 @@ and nothing else, so they can't change anything.
 2. **Agent pipeline** (done): the shared contract, an Apple SME, the executive agent
    and a fake model, so the whole demo runs offline
 3. **Live model** (done): real Claude calls on the demo data, capped steps and tokens
-4. **Live data:** SEC EDGAR filings and end-of-day prices, which completes the MVP
+4. **Live data** (done): SEC EDGAR filings and end-of-day prices, completing the MVP
 5. **Visual interface:** a polished, intuitive local web app around all of it. Start a
    run and watch the agents work, open a report to see the evidence behind each claim,
    see why a trade was approved or rejected, and follow the paper portfolio. It still

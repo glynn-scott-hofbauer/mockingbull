@@ -7,6 +7,10 @@ from pydantic import BaseModel, ConfigDict
 from mockingbull.models import Quote
 
 
+class DataError(Exception):
+    """A data source failed. This is different from having nothing on a ticker."""
+
+
 class Fact(BaseModel):
     """One piece of evidence. Agents cite facts by `id`."""
 
@@ -18,7 +22,10 @@ class Fact(BaseModel):
 
 
 class MarketData(Protocol):
-    """A data source. It can only read, so a tool built on it can only read."""
+    """A data source. It can only read, so a tool built on it can only read.
+
+    Either method may raise `DataError`.
+    """
 
     def fundamentals(self, ticker: str) -> list[Fact]:
         """Company facts, or an empty list if the ticker is unknown."""

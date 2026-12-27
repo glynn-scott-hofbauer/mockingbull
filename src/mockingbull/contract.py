@@ -71,7 +71,7 @@ class Reply[Output: AgentOutput](Strict):
 
 @dataclass(frozen=True)
 class AgentFailure:
-    """An agent produced nothing usable. The pipeline makes no trade."""
+    """An agent, or the data it needs, produced nothing usable. No trade is made."""
 
     agent: str
     reason: str
