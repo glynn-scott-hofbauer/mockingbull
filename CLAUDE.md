@@ -32,10 +32,14 @@ See README.md for the architecture and layout.
   cite facts they actually read.
 - Prices come from data, never from an agent.
 - Data sources raise `DataError` when they fail, and return nothing for an unknown ticker.
+- Scoring code and expected answers never reach an agent's inputs, tools or instructions.
 - Tests run offline with a fake model, or the real SDK on a mock HTTP transport.
 - Spending caps for live runs live in plain code (`claude_model.py`).
 - The web app only observes: the pipeline emits events (`events.py`), `recorder.py` records
   them. The API can start a run and reset the demo. It can't place a trade or change a limit.
+- Capture agent assignments and the exact application input string at `Model.run`.
+  Keep provider messages, headers, credentials, environment settings and hidden reasoning
+  outside the snapshot. Use the existing configured model ID and keep run summaries small.
 - Offline experiments (`review_experiment.py`) stay off the trading path: they do not import
   the registry, ledger, risk limits, scoring, API or UI.
 - All trading, risk and portfolio maths stays in Python. The frontend only formats.

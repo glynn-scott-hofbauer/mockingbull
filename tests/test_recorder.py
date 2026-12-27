@@ -1,12 +1,16 @@
 """The record of a run, for each way a run can end."""
 
+import json
+import sqlite3
 from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
 
+from mockingbull import risk
 from mockingbull.agents.registry import ANALYSTS, EXECUTIVE
+from mockingbull.contract import AnalystInput, ExecutiveInput
 from mockingbull.fake_model import FakeModel, Script
 from mockingbull.history import History
 from mockingbull.ledger import Ledger
@@ -16,15 +20,21 @@ from mockingbull.web.demo_story import STORIES, DemoMarket
 NOW = datetime(2026, 1, 5, 15, 0, tzinfo=UTC)
 
 
-def record(story_id, *, analysts=ANALYSTS, scripts=None):
+def record(story_id, *, analysts=ANALYSTS, model=None, model_name=None):
     """Run one of the demo's stories. Returns the final record and every update."""
     market = DemoMarket(NOW.date())
     story = next(s for s in STORIES if s.id == story_id)
-    model = FakeModel(story.scripts(market) if scripts is None else scripts)
+    if model is None:
+        model = FakeModel(story.scripts(market))
     ledger = Ledger(":memory:", clock=lambda: NOW)
     updates = []
     recorder = Recorder(
-        analysts, EXECUTIVE, model, "demo", lambda r: updates.append(r.model_copy(deep=True))
+        analysts,
+        EXECUTIVE,
+        model,
+        "demo" if model_name is None else "live",
+        lambda r: updates.append(r.model_copy(deep=True)),
+        model_name=model_name,
     )
     try:
         recorder.run(analysts, EXECUTIVE, market, ledger, NOW.date())
@@ -48,6 +58,40 @@ def test_approved():
     assert stages(updates[0]) == ["waiting"] * 6
     for number, _ in enumerate(STAGES):
         assert any(update.stages[number].status == "active" for update in updates)
+
+
+@pytest.mark.parametrize("model_name", [None, "test-model"])
+def test_invocation_records_exact_application_input(model_name):
+    market = DemoMarket(NOW.date())
+    story = next(s for s in STORIES if s.id == "sensible")
+    model = FakeModel(story.scripts(market))
+    run, updates = record("sensible", model=model, model_name=model_name)
+    analyst, executive = run.agents
+
+    for index, (agent, spec) in enumerate(zip(run.agents, (*ANALYSTS, EXECUTIVE), strict=True)):
+        assert agent.input_json == model.prompts[agent.name]
+        assert agent.instructions == spec.instructions
+        assert agent.model == model_name == run.model
+        assert agent.usage is None
+        waiting = updates[0].agents[index]
+        assert (waiting.instructions, waiting.model, waiting.input_json) == (None, None, None)
+        started = next(
+            update.agents[index] for update in updates if update.agents[index].started_at
+        )
+        assert started.status == "working"
+        assert started.input_json == agent.input_json
+
+    assert AnalystInput.model_validate_json(analyst.input_json) == AnalystInput(
+        today=NOW.date(), ticker="AAPL"
+    )
+    inputs = ExecutiveInput.model_validate_json(executive.input_json)
+    assert inputs.today == NOW.date()
+    (filed,) = inputs.reports
+    assert (filed.agent, filed.ticker, filed.report) == (analyst.name, analyst.ticker, analyst.report)
+    assert inputs.quotes == market.closes("AAPL")[-1:]
+    assert inputs.risk_limits == risk.describe()
+    assert (inputs.cash, inputs.positions) == (Decimal("100000"), {})
+    assert run.trade.quantity == 5
 
 
 def test_rejected_by_the_risk_check():
@@ -77,18 +121,26 @@ def test_validation_failure_belongs_to_the_check_not_the_agent(story, stopped_at
     blamed = next(a for a in run.agents if a.name == agent)
     assert blamed.status == "failed"
     assert blamed.error == run.failure
+    assert blamed.input_json is not None
 
 
 def test_agent_failure():
-    run, _ = record("sensible", scripts={})
+    model = FakeModel({})
+    run, _ = record("sensible", model=model, model_name="test-model")
     assert run.status == "failed"
     assert stages(run) == ["failed"] + ["skipped"] * 5
-    assert run.agents[1].status == "skipped"
+    failed, skipped = run.agents
+    assert failed.status == "failed"
+    assert failed.instructions == ANALYSTS[0].instructions
+    assert failed.model == "test-model"
+    assert failed.input_json == model.prompts[failed.name]
+    assert skipped.status == "skipped"
+    assert (skipped.instructions, skipped.model, skipped.input_json) == (None, None, None)
 
 
 def test_an_agent_that_gives_up_failed_at_its_own_step():
     quit = Script('{"output": null, "failure": "not enough data"}')
-    run, _ = record("sensible", scripts={"apple_sme": quit})
+    run, _ = record("sensible", model=FakeModel({"apple_sme": quit}))
     assert stages(run) == ["failed"] + ["skipped"] * 5
     assert "not enough data" in run.failure
 
@@ -128,6 +180,28 @@ def test_history_returns_what_was_saved(tmp_path):
     assert history.runs_by_trade() == {1: approved.id}
     assert history.get("nothing") is None
     history.close()
+
+
+def test_older_saved_runs_have_no_invocation_snapshot(tmp_path):
+    path = tmp_path / "paper.db"
+    history = History(path)
+    run, _ = record("sensible", model_name="test-model")
+    record_json = run.model_dump(mode="json")
+    for agent in record_json["agents"]:
+        for field in ("instructions", "model", "input_json"):
+            del agent[field]
+    with sqlite3.connect(path) as db:
+        db.execute(
+            "INSERT INTO runs VALUES (?, ?, ?, ?)",
+            (run.id, run.started_at.isoformat(), run.status, json.dumps(record_json)),
+        )
+    saved = history.get(run.id)
+    history.close()
+
+    assert saved.model == "test-model"
+    for agent in saved.agents:
+        assert agent.status == "done"
+        assert (agent.instructions, agent.model, agent.input_json) == (None, None, None)
 
 
 def test_runs_cut_short_are_marked_interrupted(tmp_path):

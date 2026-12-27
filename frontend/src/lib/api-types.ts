@@ -255,6 +255,12 @@ export interface components {
             started_at?: string | null;
             /** Finished At */
             finished_at?: string | null;
+            /** Instructions */
+            instructions?: string | null;
+            /** Model */
+            model?: string | null;
+            /** Input Json */
+            input_json?: string | null;
             /**
              * Reads
              * @default []

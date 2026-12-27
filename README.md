@@ -111,7 +111,8 @@ SME means subject-matter expert: an agent that studies one company.
   any failure ends the run without a trade.
 - **Claims need evidence.** Every claim in a report must cite facts the agent
   actually read. This catches invented sources, but not a wrong conclusion drawn from
-  a real one.
+  a real one. `eval_growth.py` scores the two separately for one made-up case. It isn't
+  part of a run.
 - **One way in.** `Ledger.submit` is the only method that records a trade. It
   validates the proposal, runs the risk check and writes the trade in one step.
 - **Trades are the source of truth.** Cash and positions are worked out from the
@@ -141,6 +142,16 @@ flowchart LR
 - **The sums are done in Python.** The browser gets finished figures and formats them.
   Limits shown on screen come from `risk.py`, so there is no second copy.
 - **It shows what agents wrote,** not a guess at how they thought.
+- **Run detail records what each invoked agent received.** In `GET /api/{mode}/runs/{id}`,
+  each entry in `agents` includes `instructions`, `model` and `input_json`. The input
+  is the exact JSON string passed to the model adapter, including the reports and
+  pre-trade portfolio for the executive. The instructions are the agent's assignment.
+  Provider-added reply rules, message wrappers, tool schemas, headers, credentials,
+  environment settings and hidden reasoning are outside this snapshot. The model ID
+  is the configured ID and is `null` when unavailable, including in the demo. Agents
+  that haven't started and older records have `null` for all three fields. An agent
+  that fails after invocation keeps its snapshot. These fields appear in the run
+  detail and its live stream.
 - **Demo and live never mix.** Each has its own file, and its name is in every address.
   If live prices can't be updated, the app says so and shows the last saved ones. It
   never falls back to demo data.
@@ -172,6 +183,7 @@ src/mockingbull/
   review_experiment.py  Offline: what an independent reviewer is shown
   demo.py         The demo's made-up data and scripts
   live.py         A run with the real model and real data
+  eval_growth.py  Scores a growth answer: its sources, and its sum
   events.py       What the pipeline announces as it goes
   recorder.py     Turns those events into a record of the run
   records.py      What a record holds

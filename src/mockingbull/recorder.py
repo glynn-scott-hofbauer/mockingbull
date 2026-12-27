@@ -124,8 +124,8 @@ class Recorder:
 
     def __call__(self, event: object) -> None:
         match event:
-            case AgentStarted(name):
-                self._started(name)
+            case AgentStarted():
+                self._started(event)
             case ToolCalled():
                 self._read(event)
             case AgentReplied(name):
@@ -141,13 +141,16 @@ class Recorder:
                 return  # it publishes each step itself
         self._publish(self.record)
 
-    def _started(self, name: str) -> None:
-        agent = self._agent(name)
+    def _started(self, event: AgentStarted) -> None:
+        agent = self._agent(event.agent)
         agent.status = "working"
         agent.started_at = self._clock()
-        stage = "executive" if name == self._executive else "research"
+        agent.instructions = event.instructions
+        agent.model = self.record.model
+        agent.input_json = event.input_json
+        stage = "executive" if event.agent == self._executive else "research"
         self._stage(stage, "active")
-        self._note(stage, f"{agent.title} started", name)
+        self._note(stage, f"{agent.title} started", event.agent)
 
     def _read(self, event: ToolCalled) -> None:
         agent = self._agent(event.agent)

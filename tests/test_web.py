@@ -80,6 +80,31 @@ def test_demo_run_streams_to_its_verdict(client):
     assert client.get("/api/status").json()["active_run"] is None
 
 
+def test_run_detail_exposes_demo_inputs_and_summary_omits_them(client):
+    final = finish(client, "demo", {"story": "sensible"})[-1]
+    response = client.get(f"/api/demo/runs/{final['id']}")
+    assert response.status_code == 200
+    detail = response.json()
+    assert detail["agents"] == final["agents"]
+    analyst, executive = detail["agents"]
+    for agent in (analyst, executive):
+        assert agent["instructions"]
+        assert agent["model"] is None
+        assert agent["usage"] is None
+
+    assert json.loads(analyst["input_json"])["ticker"] == "AAPL"
+    inputs = json.loads(executive["input_json"])
+    assert inputs["reports"][0]["report"] == analyst["report"]
+    assert inputs["positions"] == {"AAPL": 44}
+    assert detail["trade"]["quantity"] > 0
+
+    summary = client.get("/api/demo/runs").json()[0]
+    assert summary["id"] == final["id"]
+    assert len(summary["agents"]) == len(detail["agents"])
+    for agent in summary["agents"]:
+        assert {"instructions", "model", "input_json"}.isdisjoint(agent)
+
+
 def test_demo_and_live_are_kept_apart(client):
     before = client.get("/api/live/trades").json()
     finish(client, "demo", {"story": "sensible"})

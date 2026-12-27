@@ -48,6 +48,9 @@ class AgentRun(BaseModel):
     status: AgentStatus = "waiting"
     started_at: datetime | None = None
     finished_at: datetime | None = None
+    instructions: str | None = None
+    model: str | None = None
+    input_json: str | None = None  # the exact JSON string passed to Model.run
     reads: list[ToolRead] = []
     facts: list[Fact] = []  # everything it was shown, cited or not
     report: AnalystReport | None = None

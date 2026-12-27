@@ -49,9 +49,10 @@ def run_agent(
             return ToolResult("no data found", is_error=True), []
         return ToolResult(json.dumps([fact.model_dump() for fact in facts])), facts
 
-    observe(AgentStarted(agent.name))
+    input_json = inputs.model_dump_json()
+    observe(AgentStarted(agent.name, agent.instructions, input_json))
     try:
-        raw = model.run(agent, inputs.model_dump_json(), call_tool)
+        raw = model.run(agent, input_json, call_tool)
     except ModelError as error:
         return AgentFailure(agent.name, f"model error: {error}")
     except DataError as error:
